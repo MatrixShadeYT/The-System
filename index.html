@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Fitness Challenge</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Google Fonts (Inter) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Smooth progress bar transition */
+        .progress-fill {
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        /* Subtle button press animation */
+        .btn-press:active {
+            transform: scale(0.96);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
+
+    <!-- Main Container -->
+    <div class="w-full max-w-4xl mx-auto px-4 py-8 sm:py-12">
+        
+        <!-- Header Section -->
+        <header class="text-center mb-8 sm:mb-12">
+            <div class="inline-flex items-center justify-center px-3 py-1 mb-4 text-xs font-semibold tracking-wider text-indigo-400 uppercase bg-indigo-950/60 border border-indigo-800/50 rounded-full">
+                Daily Routine
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white mb-3">
+                100 Reps & 10K Challenge
+            </h1>
+            <p class="text-slate-400 text-sm sm:text-base max-w-lg mx-auto">
+                Track your daily progress. Tap the buttons to log your reps and kilometers until you hit 100% completion.
+            </p>
+
+            <!-- Overall Progress Summary -->
+            <div class="mt-6 max-w-md mx-auto bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="flex justify-between items-center text-sm font-medium mb-2">
+                    <span class="text-slate-300">Total Workout Completion</span>
+                    <span id="overall-percentage" class="text-indigo-400 font-bold">0%</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-3 overflow-hidden">
+                    <div id="overall-progress-bar" class="bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400 h-full rounded-full progress-fill" style="width: 0%"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Custom Message Banner (Replaces alert) -->
+        <div id="message-banner" class="hidden mb-6 max-w-2xl mx-auto bg-emerald-950/80 border border-emerald-500/50 text-emerald-200 px-4 py-3 rounded-xl flex items-center justify-between shadow-lg transition-all">
+            <div class="flex items-center gap-3">
+                <span class="text-xl">🎉</span>
+                <span id="message-text" class="text-sm font-medium">Workout complete! Great job!</span>
+            </div>
+            <button onclick="hideMessage()" class="text-emerald-400 hover:text-white p-1 rounded-lg">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+
+        <!-- Workout Cards Grid -->
+        <main id="workout-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Cards will be dynamically injected here by JavaScript -->
+        </main>
+
+        <!-- Reset Controls -->
+        <div class="mt-10 text-center">
+            <button id="reset-all-btn" onclick="confirmReset()" class="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl transition-colors btn-press">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                <span id="reset-btn-text">Reset All Progress</span>
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Footer -->
+    <footer class="text-center py-6 text-slate-600 text-xs border-t border-slate-900">
+        Progress is automatically saved to your browser.
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        // Exercise Configuration
+        const EXERCISES = [
+            {
+                id: 'pushups',
+                name: 'Push-ups',
+                target: 100,
+                unit: 'reps',
+                step: 1,
+                quickStep: 10,
+                color: 'blue',
+                accentBg: 'bg-blue-600 hover:bg-blue-500',
+                accentText: 'text-blue-400',
+                barGradient: 'from-blue-600 to-cyan-400',
+                icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>`
+            },
+            {
+                id: 'squats',
+                name: 'Squats',
+                target: 100,
+                unit: 'reps',
+                step: 1,
+                quickStep: 10,
+                color: 'purple',
+                accentBg: 'bg-purple-600 hover:bg-purple-500',
+                accentText: 'text-purple-400',
+                barGradient: 'from-purple-600 to-pink-400',
+                icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>`
+            },
+            {
+                id: 'situps',
+                name: 'Sit-ups',
+                target: 100,
+                unit: 'reps',
+                step: 1,
+                quickStep: 10,
+                color: 'amber',
+                accentBg: 'bg-amber-600 hover:bg-amber-500',
+                accentText: 'text-amber-400',
+                barGradient: 'from-amber-500 to-orange-400',
+                icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"></path></svg>`
+            },
+            {
+                id: 'run',
+                name: 'Run',
+                target: 10,
+                unit: 'km',
+                step: 1,
+                quickStep: 0.5, // Allows logging half-kilometers easily
+                color: 'emerald',
+                accentBg: 'bg-emerald-600 hover:bg-emerald-500',
+                accentText: 'text-emerald-400',
+                barGradient: 'from-emerald-500 to-teal-300',
+                icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>`
+            }
+        ];
+
+        // State Management
+        let progressState = {
+            pushups: 0,
+            squats: 0,
+            situps: 0,
+            run: 0
+        };
+
+        let resetConfirmTimeout = null;
+
+        // Load saved state from localStorage safely
+        function loadState() {
+            try {
+                const saved = localStorage.getItem('fitness_challenge_v1');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    progressState = { ...progressState, ...parsed };
+                }
+            } catch (e) {
+                console.warn('Could not load saved progress:', e);
+            }
+        }
+
+        // Save state to localStorage safely
+        function saveState() {
+            try {
+                localStorage.setItem('fitness_challenge_v1', JSON.stringify(progressState));
+            } catch (e) {
+                console.warn('Could not save progress:', e);
+            }
+        }
+
+        // Update counter for a specific exercise
+        function updateCounter(id, delta) {
+            const exercise = EXERCISES.find(ex => ex.id === id);
+            if (!exercise) return;
+
+            const currentVal = progressState[id];
+            // Calculate new value and fix floating point precision (for 0.5km increments)
+            let newVal = Math.round((currentVal + delta) * 10) / 10;
+            
+            // Clamp between 0 and target
+            newVal = Math.max(0, Math.min(exercise.target, newVal));
+
+            if (newVal !== currentVal) {
+                progressState[id] = newVal;
+                saveState();
+                render();
+
+                // Check if this specific exercise just hit 100%
+                if (newVal === exercise.target && currentVal < exercise.target) {
+                    checkAllCompleted(exercise.name);
+                }
+            }
+        }
+
+        // Check if one or all exercises are completed and show a banner
+        function checkAllCompleted(justCompletedName) {
+            const allDone = EXERCISES.every(ex => progressState[ex.id] >= ex.target);
+            if (allDone) {
+                showMessage("🏆 Incredible! You've completed the entire 100 Reps & 10K Challenge!");
+            } else {
+                showMessage(`🔥 Awesome! You finished your ${justCompletedName} goal!`);
+            }
+        }
+
+        // Show notification banner
+        function showMessage(text) {
+            const banner = document.getElementById('message-banner');
+            const msgText = document.getElementById('message-text');
+            msgText.textContent = text;
+            banner.classList.remove('hidden');
+        }
+
+        // Hide notification banner
+        function hideMessage() {
+            document.getElementById('message-banner').classList.add('hidden');
+        }
+
+        // Two-step reset confirmation (avoids native confirm() dialog)
+        function confirmReset() {
+            const btnText = document.getElementById('reset-btn-text');
+            const btn = document.getElementById('reset-all-btn');
+
+            if (btn.dataset.confirming === 'true') {
+                // Execute reset
+                progressState = { pushups: 0, squats: 0, situps: 0, run: 0 };
+                saveState();
+                hideMessage();
+                render();
+                
+                // Reset button state
+                btn.dataset.confirming = 'false';
+                btnText.textContent = 'Reset All Progress';
+                btn.classList.remove('bg-red-950', 'border-red-700', 'text-red-300');
+                clearTimeout(resetConfirmTimeout);
+            } else {
+                // Ask for confirmation on second click
+                btn.dataset.confirming = 'true';
+                btnText.textContent = 'Click again to confirm reset';
+                btn.classList.add('bg-red-950', 'border-red-700', 'text-red-300');
+                
+                resetConfirmTimeout = setTimeout(() => {
+                    btn.dataset.confirming = 'false';
+                    btnText.textContent = 'Reset All Progress';
+                    btn.classList.remove('bg-red-950', 'border-red-700', 'text-red-300');
+                }, 3500);
+            }
+        }
+
+        // Render the UI
+        function render() {
+            const grid = document.getElementById('workout-grid');
+            grid.innerHTML = '';
+
+            let totalPercentageSum = 0;
+
+            EXERCISES.forEach(ex => {
+                const current = progressState[ex.id];
+                const percentage = Math.min(100, Math.round((current / ex.target) * 100));
+                const isCompleted = current >= ex.target;
+                totalPercentageSum += (current / ex.target) * 100;
+
+                // Card container styling changes slightly when completed
+                const cardBorder = isCompleted 
+                    ? 'border-emerald-500/60 bg-slate-900/90 shadow-emerald-950/20' 
+                    : 'border-slate-800 bg-slate-900/60 hover:border-slate-700';
+
+                const cardHTML = `
+                    <div class="rounded-3xl border ${cardBorder} p-6 shadow-xl transition-all duration-300 flex flex-col justify-between relative overflow-hidden">
+                        
+                        <!-- Top Row: Icon, Title, and Status Badge -->
+                        <div class="flex items-center justify-between mb-6">
+                            <div class="flex items-center gap-3.5">
+                                <div class="p-3 rounded-2xl bg-slate-800/90 ${isCompleted ? 'text-emerald-400' : ex.accentText}">
+                                    ${ex.icon}
+                                </div>
+                                <div>
+                                    <h2 class="text-xl font-bold text-white">${ex.name}</h2>
+                                    <p class="text-xs text-slate-400 font-medium">Goal: ${ex.target} ${ex.unit}</p>
+                                </div>
+                            </div>
+                            ${isCompleted ? `
+                                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                    ✓ Done
+                                </span>
+                            ` : `
+                                <span class="text-sm font-bold text-slate-400">
+                                    ${percentage}%
+                                </span>
+                            `}
+                        </div>
+
+                        <!-- Center Display: Large Counter Readout -->
+                        <div class="my-2 text-center">
+                            <div class="inline-flex items-baseline justify-center gap-1.5">
+                                <span class="text-5xl sm:text-6xl font-extrabold tracking-tight ${isCompleted ? 'text-emerald-400' : 'text-white'}">
+                                    ${current}
+                                </span>
+                                <span class="text-lg sm:text-xl font-semibold text-slate-500">
+                                    / ${ex.target} ${ex.unit}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar -->
+                        <div class="w-full bg-slate-800 rounded-full h-3 my-6 overflow-hidden">
+                            <div class="h-full rounded-full progress-fill bg-gradient-to-r ${isCompleted ? 'from-emerald-500 to-emerald-300' : ex.barGradient}" style="width: ${percentage}%"></div>
+                        </div>
+
+                        <!-- Interactive Counter Buttons -->
+                        <div class="grid grid-cols-4 gap-2.5 pt-1">
+                            <!-- Decrement Button -->
+                            <button 
+                                onclick="updateCounter('${ex.id}', -${ex.step})"
+                                ${current <= 0 ? 'disabled' : ''}
+                                aria-label="Decrease ${ex.name}"
+                                class="col-span-1 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 font-bold text-lg transition-all btn-press flex items-center justify-center">
+                                -${ex.step}
+                            </button>
+
+                            <!-- Primary Increment Button (+1 rep or +1 km) -->
+                            <button 
+                                onclick="updateCounter('${ex.id}', ${ex.step})"
+                                ${isCompleted ? 'disabled' : ''}
+                                class="col-span-2 py-3.5 rounded-2xl ${isCompleted ? 'bg-emerald-600/40 text-emerald-200 cursor-default' : ex.accentBg + ' text-white shadow-lg'} font-bold text-base sm:text-lg transition-all btn-press flex items-center justify-center gap-1.5">
+                                ${isCompleted ? 'Completed!' : `+${ex.step} ${ex.unit === 'km' ? 'km' : ex.name.slice(0, -1)}`}
+                            </button>
+
+                            <!-- Quick Increment Button (+10 reps or +0.5 km) -->
+                            <button 
+                                onclick="updateCounter('${ex.id}', ${ex.quickStep})"
+                                ${isCompleted ? 'disabled' : ''}
+                                aria-label="Add ${ex.quickStep} ${ex.name}"
+                                class="col-span-1 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 font-bold text-base transition-all btn-press flex items-center justify-center">
+                                +${ex.quickStep}
+                            </button>
+                        </div>
+
+                    </div>
+                `;
+
+                grid.insertAdjacentHTML('beforeend', cardHTML);
+            });
+
+            // Update Overall Progress Bar
+            const overallPercentage = Math.round(totalPercentageSum / EXERCISES.length);
+            document.getElementById('overall-percentage').textContent = `${overallPercentage}%`;
+            document.getElementById('overall-progress-bar').style.width = `${overallPercentage}%`;
+        }
+
+        // Initialize App on Load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            render();
+        });
+    </script>
+</body>
+</html>
